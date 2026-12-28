@@ -26,15 +26,17 @@ jobs:
           sudo update-alternatives --install /usr/bin/llvm-strip llvm-strip /usr/bin/llvm-strip-18 100
           clang --version
 
-      - name: Clone crDroid 13.2 sm8550 kernel (exact commit f16ccb99ccbb)
+      - name: Clone crDroid 13.2 sm8550 kernel & modules (exact commit f16ccb99ccbb)
         run: |
-          git clone --depth=1 -b 17.0 https://github.com/crdroidandroid/android_kernel_oneplus_sm8550 kernel
-          cd kernel
+          mkdir -p kernel/oneplus
+          git clone --depth=1 -b 17.0 https://github.com/crdroidandroid/android_kernel_oneplus_sm8550 kernel/oneplus/sm8550
+          git clone --depth=1 -b 17.0 https://github.com/crdroidandroid/android_kernel_oneplus_sm8550-modules kernel/oneplus/sm8550-modules
+          cd kernel/oneplus/sm8550
           git rev-parse --short=12 HEAD
 
       - name: Integrate SukiSU Nova v3.0.0
         run: |
-          cd kernel
+          cd kernel/oneplus/sm8550
           git clone --depth=1 -b v3.0.0 https://github.com/SukiSU-Nova/SukiSU-Nova KernelSU
           ln -sf ../KernelSU/kernel drivers/kernelsu
           grep -q "kernelsu" drivers/Makefile || printf "\nobj-\$(CONFIG_KSU) += kernelsu/\n" >> drivers/Makefile
@@ -42,7 +44,7 @@ jobs:
 
       - name: Configure kernel (match 5.15.227-gf16ccb99ccbb vermagic + built-in SukiSU Nova)
         run: |
-          cd kernel
+          cd kernel/oneplus/sm8550
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
           ./scripts/config --file out/.config \
             --disable CONFIG_LOCALVERSION_AUTO \
@@ -59,7 +61,7 @@ jobs:
 
       - name: Build kernel Image
         run: |
-          cd kernel
+          cd kernel/oneplus/sm8550
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             KCFLAGS="-Wno-error" \
             Image
@@ -70,5 +72,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: xueying-crdroid13-sukisu-nova-Image
-          path: kernel/out/arch/arm64/boot/Image
+          path: kernel/oneplus/sm8550/out/arch/arm64/boot/Image
           retention-days: 7
